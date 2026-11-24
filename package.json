@@ -1,6 +1,6 @@
 {
   "name": "@connectwunder/app-kit",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Framework-independent building blocks and an Agent Skill for private ConnectWunder workspace apps",
   "type": "module",
   "private": true,
@@ -18,7 +18,8 @@
       "import": "./src/navigation.js"
     },
     "./navigation.css": "./src/navigation.css",
-    "./setup": "./src/setup.js"
+    "./setup": "./src/setup.js",
+    "./navigation-contract": "./src/navigation-contract.js"
   },
   "files": [
     "src",
@@ -30,7 +31,7 @@
   ],
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "check": "node scripts/check.mjs",
+    "check": "node scripts/check.mjs && node scripts/sync-navigation.mjs --check",
     "package:hosts": "node scripts/package-hosts.mjs",
     "setup:check": "node scripts/setup.mjs check",
     "qualify:worker": "node scripts/qualify-worker.mjs"
