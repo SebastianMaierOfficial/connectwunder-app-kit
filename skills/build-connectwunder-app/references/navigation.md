@@ -204,7 +204,7 @@ node scripts/sync-navigation.mjs --check --assets-dir /path/to/consumer/navigati
 
 Record the Kit version, Git revision and printed SHA-256 values in the
 consumer's provenance. In Core use \`--contract-dir\` with
-\`src/lib/shared-navigation\` to update or verify its React adapter input.
+\`src/components/shared-navigation\` to update or verify its React adapter input.
 Rebuild and release each bundled or vendored app through its own deployment
 path. Updating the Kit alone does not change previously built applications.
 
