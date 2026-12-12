@@ -187,3 +187,61 @@ reauthorization, a 403 requires the owner to inspect the scope and grant, and a 
 may indicate a canonical reference is still pending. Do not automatically retry
 invalid entries, or use a reference as proof of access. The target's OpenAPI document
 is authoritative for limits and supported fields.
+
+### Server installation results and durable delivery
+
+`createInstallationResultsReporter` is an additive server API. The existing
+personal-auth `createResultsReporter` and Workspace Apps endpoint are unchanged.
+Use the registered Connected Apps resource ending `/api/connected-apps/v1`, the
+exact consented source and environment, and an installation already granted
+`results.report`. The helper neither creates consent nor starts business work.
+
+```js
+import { createInstallationResultsReporter } from '@connectwunder/app-kit/results';
+const reporter = createInstallationResultsReporter({
+  resource, sourceId, environment,
+  tokenProvider: async () => credentialManager.currentInstallationToken(),
+  store: durableResultsStore,
+});
+// After the producer's durable successful completion, never before it:
+await reporter.enqueue([terminalResult]);
+// Invoke from an existing producer delivery path; this helper starts no timer.
+await reporter.flush(25);
+```
+
+Implement `ResultsOutboxStore` in the producer's durable database. `putIfAbsent`
+atomically returns the stored immutable row for its key. `list(scope, limit)`
+returns at most `limit` pending or expired-lease rows for that exact scope, in a
+stable order. `compareAndSet(key, expectedVersion, next)` atomically updates only
+that version and returns a boolean. Transactions must work across processes;
+an in-memory Map is suitable only for tests. Keep terminal rows/tombstones to
+prevent changed-payload reuse of an old event. Do not edit queued payloads.
+A versioned 60-second lease prevents concurrent ownership; stale acknowledgments
+cannot retire a later lease. Preserve the same store across process restarts.
+
+Only allowlisted public metadata enters rows. Tokens are obtained per flush,
+kept in request memory, never passed to storage, and never followed across an
+HTTP redirect. The credential manager owns safe renewal; 401/403 quarantine
+rows without automatic login, reinstall or another business action. Reconcile
+quarantined records explicitly after fixing authority. Invalid/conflicting ACKs
+also quarantine; missing, malformed, duplicate or foreign ACKs and transport
+loss retain original events. Only matching event IDs with accepted/replayed
+status and an opaque receipt retire rows. The digest binds local immutable
+payload bytes, not an invented server receipt signature. Each batch is bounded
+to 100 entries and 65,536 UTF-8 bytes; responses have the same byte ceiling.
+
+DevOps supplies real `work_completion` entries with its actual job/work identity,
+verified contributors, estimates, completed job receipt and independently signed
+public development attestation. `proof.workItemId` accepts the attestation's
+`commit:<SHA>` identity; it never replaces `work.workId`. `receiptProofDigest`
+implements receipt-proof-v1 for completion/release proof values only: JSON wire
+values, recursively sorted UTF-16 object keys, unchanged arrays/Unicode, SHA-256.
+It does not sign, verify or manufacture release acceptance. Core remains the
+authority for signatures, job ownership, environment and claim deduplication.
+
+Accounting supplies terminal document/workflow identities and processed,
+assigned and filed receipt digests from its actual completed workflow. Never
+include amounts, account details, document text, files or Drive paths. Reporting
+must not repeat processing, filing or financial operations. Usage entries remain
+separate provider/request facts; unknown correlation does not imply deduplication.
+These source helpers and local tests do not establish live consumer acceptance.
