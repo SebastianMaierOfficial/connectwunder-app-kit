@@ -23,6 +23,7 @@
     "./bridge": "./src/bridge.js",
     "./bridge-planner": "./src/bridge-planner.js",
     "./bridge-skill": "./src/bridge-skill.js",
+    "./bridge-session": "./src/bridge-session.mjs",
     "./bridge-d1": "./src/bridge-d1.js"
   },
   "files": [

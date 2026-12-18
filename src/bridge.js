@@ -1,3 +1,4 @@
+import {sessionRegistry,checkSessionResult} from './bridge-session.mjs';
 // Node 22.13+ server adapter. One durable database per app deployment.
 // Only the machine endpoint is public. Call the other methods inside your BFF.
 import { DatabaseSync } from 'node:sqlite';
@@ -10,7 +11,8 @@ function secure(value) {
   requireThat(url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash);
   return url.href;
 }
-export function createBridge({ file, resource, endpoint, workspaceId, appId, allowUser, allowDevice, planner, approvedSkills = [], chooseSkill, actionPlanner }) {
+export function createBridge({ file, resource, endpoint, workspaceId, appId, allowUser, allowDevice, planner, sessionSites = [], approvedSkills = [], chooseSkill, actionPlanner }) {
+  const sessions=sessionRegistry(sessionSites);
   const base = secure(resource);
   requireThat(new URL(base).pathname === '/api/workspace-apps/v1' && workspaceId && appId && typeof allowUser === 'function' && typeof allowDevice === 'function');
   endpoint = secure(endpoint);
@@ -119,6 +121,7 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
     else {
       requireThat(row.state === 'running');
       const job = JSON.parse(row.payload);
+      if(job.output==='session')checkSessionResult(body.result,job.args.site);
       if (job.output === 'skill' && body.result.status === 'ok') {
         requireThat(body.result.output==='skill' && body.result.data?.skill===job.args.skill &&
           approved.get(job.args.skill)===job.url && body.result.data.value!=null && Buffer.byteLength(data)<70000);
@@ -127,7 +130,23 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
     }
     return {accepted:id, digest:hash(data)};
   }
+  function enqueue(device,{requestId,task,url,output,args}){
+      const payload = JSON.stringify({ task, url:secure(url), output, args });
+      requireThat(Buffer.byteLength(payload) <= 8192);
+      return atomic(() => {
+        const digest = hash(payload);
+        const prior = query('SELECT id,digest FROM jobs WHERE device=? AND dedupe=?').get(device,requestId);
+        if (prior) { requireThat(prior.digest === digest); return prior.id; }
+        const id = randomUUID();
+        query("INSERT INTO jobs VALUES(?,?,?,?,?,'queued',?,NULL,NULL)").run(id,device,requestId,digest,payload,Date.now()+(output==='session'?120000:900000));
+        return id;
+      });
+  }
   const bridge={
+    async submitSession(token,device,input){
+      await own(token,device);
+      return enqueue(device,sessions.submit(input));
+    },
     async submitTask(token, device, {requestId, task, values={}}) {
       await own(token,device);
       requireThat(typeof task==='string'&&task.trim()&&task.length<=1000&&typeof requestId==='string'&&
@@ -186,16 +205,7 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
           args.values && typeof args.values==='object' && !Array.isArray(args.values) &&
           Object.entries(args.values).every(([k,v])=>/^[a-z][a-z0-9_]{0,39}$/.test(k)&&typeof v==='string'&&v.length<=500));
       }
-      const payload = JSON.stringify({ task, url:secure(url), output, args });
-      requireThat(Buffer.byteLength(payload) <= 8192);
-      return atomic(() => {
-        const digest = hash(payload);
-        const prior = query('SELECT id,digest FROM jobs WHERE device=? AND dedupe=?').get(device,requestId);
-        if (prior) { requireThat(prior.digest === digest); return prior.id; }
-        const id = randomUUID();
-        query("INSERT INTO jobs VALUES(?,?,?,?,?,'queued',?,NULL,NULL)").run(id,device,requestId,digest,payload,Date.now()+900000);
-        return id;
-      });
+      return enqueue(device,{requestId,task,url,output,args});
     },
     async status(token, device, id) {
       await own(token,device);

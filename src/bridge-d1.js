@@ -1,3 +1,4 @@
+import {sessionRegistry,checkSessionResult} from './bridge-session.mjs';
 // Web APIs only. Apply bridge-d1.sql as a new migration in the hosting app.
 const deny = () => { throw new Error('bridge_denied'); };
 const check = condition => { if (!condition) deny(); };
@@ -42,7 +43,11 @@ function validated(result, expected) {
   return {status:'ok',output:'reel',data:{id:d.id,author:d.author,likes:d.likes,comments:d.comments,
     published:d.published,observed:d.observed}};
 }
-export function createReelBridge({db,resource,workspaceId,appId,endpoint,allowUser,allowDevice,jobTtlMs=900000}){
+export function createSessionBridge(options){return createAdapter(options,false)}
+export function createReelBridge(options){return createAdapter(options,true)}
+function createAdapter({db,resource,workspaceId,appId,endpoint,allowUser,allowDevice,jobTtlMs=900000,sessionSites=[]},reels){
+  const sessions=sessionRegistry(sessionSites);
+  if(!reels)check(sessions.origins.length>0);
   check(Number.isSafeInteger(jobTtlMs)&&jobTtlMs>=30000&&jobTtlMs<=900000);
   const base=urlOf(resource);
   check(base.pathname==='/api/workspace-apps/v1'&&appId&&workspaceId&&typeof allowUser==='function'&&typeof allowDevice==='function');
@@ -75,6 +80,11 @@ export function createReelBridge({db,resource,workspaceId,appId,endpoint,allowUs
       const job=await first(`UPDATE cw_bridge_jobs SET state='running',lease=? WHERE id=(
         SELECT id FROM cw_bridge_jobs WHERE device=? AND state='queued' AND expires>? ORDER BY expires,id LIMIT 1)
         AND ${active} RETURNING id,lease,url,expires`,crypto.randomUUID(),device,now,scope,keyhash);
+      if(job){
+        const request=sessions.decode(job.url);
+        if(request)return {job:{...job,...request}};
+        check(reels);
+      }
       return {job:job?{...job,task:'Read public Reel metrics',output:'reel',args:{}}:null};
     }
     const match='device=? AND id=? AND lease=? AND expires>? AND '+active;
@@ -83,27 +93,37 @@ export function createReelBridge({db,resource,workspaceId,appId,endpoint,allowUs
     check(row);
     if(op==='check'){ check(row.state==='running');return {active:true}; }
     check(op==='result');
-    const result=JSON.stringify(validated(body.result,reelId(row.url)));
+    const session=sessions.decode(row.url);
+    const result=JSON.stringify(session?checkSessionResult(body.result,session.args.site):validated(body.result,reelId(row.url)));
     const digest=await hash(JSON.stringify(body.result));
     check(await first(`UPDATE cw_bridge_jobs SET state='finished',result=?,digest=? WHERE ${match}
       AND (state='running' OR (state='finished' AND digest=?)) RETURNING id`,result,digest,...args,digest));
     return {accepted:id,digest};
   }
-  return {
-    async enroll(token){
-      const user=await owner(token), device=crypto.randomUUID(),secret=hex(crypto.getRandomValues(new Uint8Array(32)));
-      await sql('INSERT INTO cw_bridge_devices(device,scope,owner,keyhash,active) VALUES(?,?,?,?,1)',device,scope,user,await hash(secret)).run();
-      return {version:1,endpoint,device,workspaceId,appId,secret,outputs:['reel'],origins:['https://www.instagram.com'],share:false,allowPost:false};
-    },
-    async submit(token,device,{url,requestId}){
-      const user=await owner(token);
-      reelId(url);
+  async function enqueue(user,device,requestId,url,ttl){
       check(typeof requestId==='string'&&/^[a-zA-Z0-9_-]{8,128}$/.test(requestId));
       const row=await first(`INSERT INTO cw_bridge_jobs(id,device,request,url,state,expires)
         SELECT ?,device,?,?,'queued',? FROM cw_bridge_devices WHERE device=? AND scope=? AND owner=? AND active=1
         ON CONFLICT(device,request) DO UPDATE SET request=excluded.request WHERE cw_bridge_jobs.url=excluded.url RETURNING id`,
-        crypto.randomUUID(),requestId,url,Date.now()+jobTtlMs,device,scope,user);
+        crypto.randomUUID(),requestId,url,Date.now()+ttl,device,scope,user);
       check(row);return row.id;
+  }
+  return {
+    async submitSession(token,device,input){
+      const user=await owner(token);
+      const request=sessions.submit(input);
+      return enqueue(user,device,request.requestId,sessions.encode(request),Math.min(jobTtlMs,120000));
+    },
+    async enroll(token){
+      const user=await owner(token), device=crypto.randomUUID(),secret=hex(crypto.getRandomValues(new Uint8Array(32)));
+      await sql('INSERT INTO cw_bridge_devices(device,scope,owner,keyhash,active) VALUES(?,?,?,?,1)',device,scope,user,await hash(secret)).run();
+      if(!reels)return {version:1,endpoint,device,workspaceId,appId,secret,outputs:['session'],origins:sessions.origins,share:false,allowPost:false};
+      return {version:1,endpoint,device,workspaceId,appId,secret,outputs:['reel'],origins:['https://www.instagram.com'],share:false,allowPost:false};
+    },
+    async submit(token,device,{url,requestId}){
+      const user=await owner(token);
+      check(reels);reelId(url);
+      return enqueue(user,device,requestId,url,jobTtlMs);
     },
     async status(token,device,id){
       const user=await owner(token);
