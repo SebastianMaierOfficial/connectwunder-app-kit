@@ -19,7 +19,11 @@
     },
     "./navigation.css": "./src/navigation.css",
     "./setup": "./src/setup.js",
-    "./navigation-contract": "./src/navigation-contract.js"
+    "./navigation-contract": "./src/navigation-contract.js",
+    "./bridge": "./src/bridge.js",
+    "./bridge-planner": "./src/bridge-planner.js",
+    "./bridge-skill": "./src/bridge-skill.js",
+    "./bridge-d1": "./src/bridge-d1.js"
   },
   "files": [
     "src",

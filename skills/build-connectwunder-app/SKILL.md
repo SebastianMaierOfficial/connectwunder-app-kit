@@ -61,3 +61,7 @@ hosting when suitable. This kit does not require a particular agent or model API
   loading/empty/error states and visible Imprint/Privacy links.
 - Source, browser JSON, screenshots, logs and published examples reveal no tokens
   or real third-party personal data. Use synthetic acceptance data.
+
+## Browser tasks on a paired Mac
+
+For a signed-in application that needs local browser access, see [ConnectWunder Bridge](references/bridge.md). Check consent, server storage, and the end-to-end device test before enabling it.

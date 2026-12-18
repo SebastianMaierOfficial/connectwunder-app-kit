@@ -154,3 +154,7 @@ installation or live ConnectWunder acceptance; test the deployed application too
 ---
 
 [Imprint](https://app.connectwunder.com/legal/en/imprint) · [Privacy](https://app.connectwunder.com/legal/en/privacy)
+
+## Browser tasks on a paired Mac
+
+For a signed-in application that needs local browser access, see [ConnectWunder Bridge](skills/build-connectwunder-app/references/bridge.md). Check consent, server storage, and the end-to-end device test before enabling it.
