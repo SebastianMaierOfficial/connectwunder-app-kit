@@ -1,3 +1,5 @@
+import {generateKeyPairSync} from 'node:crypto';
+import {signBridgeExtension} from '../src/bridge-skill.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -13,7 +15,7 @@ for(const mode of ['node','d1','existing'])test(mode+' · two origins, independe
   const db={prepare:text=>({bind:(...params)=>({first:async()=>storage.prepare(text).get(...params),run:async()=>storage.prepare(text).run(...params)})})};
   let rights=true;
   const setup={db,file:':memory:',resource:'https://identity.invalid/api/workspace-apps/v1',workspaceId:'team',appId:'demo',
-    endpoint:'https://app.invalid/bridge',allowDevice:()=>rights,allowUser:()=>true,sessionSites};
+    endpoint:'https://app.invalid/bridge',extensions:ctx=>{assert.equal(ctx.device,device);return release},allowDevice:()=>rights,allowUser:()=>true,sessionSites};
   const make=mode==='node'?createBridge:mode==='d1'?createSessionBridge:createReelBridge;
   assert.throws(()=>make({...setup,sessionSites:[...sessionSites,sessionSites[0]]}));
   assert.throws(()=>make({...setup,sessionSites:[{site:'unsafe',url:'http://test.invalid/'}]}));
@@ -29,6 +31,13 @@ for(const mode of ['node','d1','existing'])test(mode+' · two origins, independe
   }
   if(mode==='existing')assert.deepEqual(outputs,['reel']);
   const call=async body=>bridge.handle(new Request(setup.endpoint,{method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},body:JSON.stringify({device,...body})}));
+  const release=signBridgeExtension({...setup,title:'Reports',revision:1,expires:Date.now()+60000,
+    permissions:{origins,outputs,share:false,allowPost:false}},generateKeyPairSync('ed25519').privateKey);
+  const updates=installed=>call({op:'extensions',installed});
+  rights=false;assert.equal((await updates(null)).status,403);rights=true;
+  assert.equal((await updates('invalid')).status,403);
+  for(const installed of [null,'f'.repeat(64)])assert.deepEqual(await (await updates(installed)).json(),{extension:release.packet});
+  assert.deepEqual(await (await updates(release.digest)).json(),{extension:null,accepted:release.digest});
   const input={requestId:'check-0001',site:'reports'};
   const submit=(options={},user='alice')=>bridge.submitSession(user,device,{...input,...options});
   await assert.rejects(submit({},'bob'));

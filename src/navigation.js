@@ -17,7 +17,7 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
-const navigationContractVersion = '0.2.3';
+const navigationContractVersion = '0.2.4-core.1';
 
 const modelIconNodes = {
   "dashboard": [["rect",{"width":"18","height":"18","x":"3","y":"3","rx":"2"}],["path",{"d":"M3 9h18"}],["path",{"d":"M9 21V9"}]], // PanelsTopLeft
@@ -101,8 +101,8 @@ const navigationTokens = Object.freeze({
   width: '16rem', drawerWidth: '18rem', railWidth: '4.125rem', railPanelWidth: '3rem',
   breakpoint: '48rem', rowHeight: '2rem', subrowHeight: '1.75rem', iconSize: '1rem',
   inset: '.5rem', radius: '10px', flyoutWidth: '16rem', flyoutGap: 10,
-  background: '230 50% 98%', foreground: '231 10% 40%', primary: '243 75% 59%',
-  active: '226 100% 97%', activeForeground: '245 58% 51%', border: '214 32% 91%',
+  background: '230.0 60.0% 98.0%', foreground: '215.0 18.0% 39.2%', primary: '243.4 75.4% 58.6%',
+  active: '225.9 100.0% 96.7%', activeForeground: '244.5 57.9% 50.6%', border: '213.3 34.6% 89.8%',
 });
 
 const navigationCopy = Object.freeze({

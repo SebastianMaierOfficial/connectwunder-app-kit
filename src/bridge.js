@@ -1,3 +1,4 @@
+import {offerExtension} from './bridge-extension.mjs';
 import {sessionRegistry,checkSessionResult} from './bridge-session.mjs';
 // Node 22.13+ server adapter. One durable database per app deployment.
 // Only the machine endpoint is public. Call the other methods inside your BFF.
@@ -11,7 +12,7 @@ function secure(value) {
   requireThat(url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash);
   return url.href;
 }
-export function createBridge({ file, resource, endpoint, workspaceId, appId, allowUser, allowDevice, planner, sessionSites = [], approvedSkills = [], chooseSkill, actionPlanner }) {
+export function createBridge({ file, resource, endpoint, workspaceId, appId, allowUser, allowDevice, extensions, planner, sessionSites = [], approvedSkills = [], chooseSkill, actionPlanner }) {
   const sessions=sessionRegistry(sessionSites);
   const base = secure(resource);
   requireThat(new URL(base).pathname === '/api/workspace-apps/v1' && workspaceId && appId && typeof allowUser === 'function' && typeof allowDevice === 'function');
@@ -69,7 +70,7 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
   }
   async function devicePermission(body,key) {
     const {device,op}=body;
-    requireThat(['claim','check','result','plan'].includes(op)&&
+    requireThat(['claim','check','result','plan','extensions'].includes(op)&&
       query('SELECT 1 FROM devices WHERE id=? AND keyhash=? AND active=1').get(device,hash(key)));
     requireThat(await allowDevice({device,workspaceId,appId,op})===true);
   }
@@ -240,6 +241,11 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
         }
         const body = JSON.parse(Buffer.concat(chunks).toString());
         await devicePermission(body,bearer[1]);
+        if(body.op==='extensions'){
+          const response=await offerExtension(extensions,{workspaceId,appId,endpoint,device:body.device},body.installed);
+          await devicePermission(body,bearer[1]);
+          return Response.json(response,{headers});
+        }
         const data = atomic(()=>exchange(body,bearer[1]));
         if (data.planning) {
           const adaptive=data.planning.mode==='actions';

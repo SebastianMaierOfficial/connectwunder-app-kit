@@ -12,12 +12,12 @@
   --cw-nav-token-radius: 10px;
   --cw-nav-token-flyout-width: 16rem;
   --cw-nav-token-flyout-gap: 10px;
-  --cw-nav-token-background: 230 50% 98%;
-  --cw-nav-token-foreground: 231 10% 40%;
-  --cw-nav-token-primary: 243 75% 59%;
-  --cw-nav-token-active: 226 100% 97%;
-  --cw-nav-token-active-foreground: 245 58% 51%;
-  --cw-nav-token-border: 214 32% 91%;
+  --cw-nav-token-background: 230.0 60.0% 98.0%;
+  --cw-nav-token-foreground: 215.0 18.0% 39.2%;
+  --cw-nav-token-primary: 243.4 75.4% 58.6%;
+  --cw-nav-token-active: 225.9 100.0% 96.7%;
+  --cw-nav-token-active-foreground: 244.5 57.9% 50.6%;
+  --cw-nav-token-border: 213.3 34.6% 89.8%;
 }
 /* END GENERATED NAVIGATION CONTRACT */
 /* Newly authored native presentation using ConnectWunder's public appearance values.

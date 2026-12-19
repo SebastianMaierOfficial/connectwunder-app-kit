@@ -1,3 +1,4 @@
+import {offerExtension} from './bridge-extension.mjs';
 import {sessionRegistry,checkSessionResult} from './bridge-session.mjs';
 // Web APIs only. Apply bridge-d1.sql as a new migration in the hosting app.
 const deny = () => { throw new Error('bridge_denied'); };
@@ -45,7 +46,7 @@ function validated(result, expected) {
 }
 export function createSessionBridge(options){return createAdapter(options,false)}
 export function createReelBridge(options){return createAdapter(options,true)}
-function createAdapter({db,resource,workspaceId,appId,endpoint,allowUser,allowDevice,jobTtlMs=900000,sessionSites=[]},reels){
+function createAdapter({db,resource,workspaceId,appId,endpoint,allowUser,allowDevice,jobTtlMs=900000,extensions,sessionSites=[]},reels){
   const sessions=sessionRegistry(sessionSites);
   if(!reels)check(sessions.origins.length>0);
   check(Number.isSafeInteger(jobTtlMs)&&jobTtlMs>=30000&&jobTtlMs<=900000);
@@ -71,10 +72,11 @@ function createAdapter({db,resource,workspaceId,appId,endpoint,allowUser,allowDe
     const {device,op,id,lease}=body;
     const keyhash=await hash(key);
     check(await first('SELECT 1 AS ok FROM cw_bridge_devices WHERE device=? AND scope=? AND keyhash=? AND active=1',device,scope,keyhash));
-    check(['claim','check','result'].includes(op));
+    check(['extensions','claim','check','result'].includes(op));
     const permission=await allowDevice({device,workspaceId,appId,op});
     if(permission==='idle'&&op==='claim')return {job:null};
     check(permission===true);
+    if(op==='extensions')return offerExtension(extensions,{workspaceId,appId,endpoint,device},body.installed);
     const now=Date.now();
     if(op==='claim'){
       const job=await first(`UPDATE cw_bridge_jobs SET state='running',lease=? WHERE id=(
