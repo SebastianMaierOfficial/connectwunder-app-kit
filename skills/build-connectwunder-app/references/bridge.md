@@ -34,7 +34,7 @@ const connection = {...grant, origins:['https://www.instagram.com'],
   outputs:['reel'], share:false, allowPost:false};
 ```
 
-On the Mac install Chrome and open ConnectWunder Bridge. Choose **Verbindungsdatei öffnen**. Check the app, workspace, receiver, permitted origins, outputs and data sharing. The app starts paused. Open Chrome for manual login or installing extensions. Return it with **Zurückgeben** and select **Aufträge starten**. The device initiates outbound connections. No debugging port or remote inbound listener is needed. Use a different profile and enrollment for unrelated data owners. This version supports one active binding per installation.
+On the Mac install Chrome and open ConnectWunder Bridge. Choose **App hinzufügen**. Check the app, workspace, receiver, permitted origins, outputs and data sharing. The app starts paused. Open Chrome for manual login or installing extensions. Return it with **Zurückgeben** and select **Aufträge starten**. The device initiates outbound connections. No debugging port or remote inbound listener is needed. Use a different profile and enrollment for unrelated data owners. Starting with Bridge 0.1.12, **Meine Apps** manages several paired apps with separate profiles. The first connection keeps its existing profile. For upgrades use **Erweiterung prüfen** in the existing connection.
 
 ## Reproducible smoke
 
