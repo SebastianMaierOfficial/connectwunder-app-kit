@@ -32,7 +32,7 @@ for(const mode of ['node','d1','existing'])test(mode+' · two origins, independe
   if(mode==='existing')assert.deepEqual(outputs,['reel']);
   const call=async body=>bridge.handle(new Request(setup.endpoint,{method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},body:JSON.stringify({device,...body})}));
   const release=signBridgeExtension({...setup,title:'Reports',revision:1,expires:Date.now()+60000,
-    permissions:{origins,outputs,share:false,allowPost:false}},generateKeyPairSync('ed25519').privateKey);
+    permissions:{origins:origins??['https://shop.invalid','https://support.invalid'],outputs:outputs??['session'],share:false,allowPost:false}},generateKeyPairSync('ed25519').privateKey);
   const updates=installed=>call({op:'extensions',installed});
   rights=false;assert.equal((await updates(null)).status,403);rights=true;
   assert.equal((await updates('invalid')).status,403);
