@@ -69,3 +69,5 @@ Both adapters require an allowDevice callback in addition to allowUser. Before h
 For an on-demand, application-independent check of a protected page in the paired browser, see [Website sessions](bridge-sessions.md). Include the adjacent src/bridge-session.mjs module when copying either adapter. A public page or device heartbeat cannot establish authentication.
 
 For existing devices, follow [signed Bridge updates](bridge-extensions.md) to add reviewed skills without replacing browser sessions.
+
+For multiple accounts on one site, see [separate browser profiles](bridge-profiles.md). Bind the approved profile to the account before dispatch.

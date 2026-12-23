@@ -1,6 +1,13 @@
 // Identical session contract for Node and Web API hosts. No browser instructions from a job.
 function requireSession(condition){if(!condition)throw Error('bridge_denied')}
 const fields=(obj,list)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).sort().join(',')===list;
+// Omission addresses the original device profile. Never coerce null, a path or an empty string.
+export function profileBinding(browserProfileId){
+  if(browserProfileId===undefined)return {};
+  requireSession(typeof browserProfileId==='string'&&browserProfileId.length===36&&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(browserProfileId));
+  return {browserProfileId};
+}
 export function sessionRegistry(entries=[]){
   requireSession(Array.isArray(entries)&&entries.length<=20);
   const sites=new Map();
@@ -16,9 +23,9 @@ export function sessionRegistry(entries=[]){
   }
   return {
     origins:[...new Set([...sites.values()].map(url=>new URL(url).origin))],
-    submit(input){
+    submit({browserProfileId,...input}){
       requireSession(fields(input,'requestId,site')&&typeof input.requestId==='string'&&/^[a-zA-Z0-9_-]{8,128}$/.test(input.requestId));
-      return {...job(input.site),requestId:input.requestId};
+      return {...job(input.site),requestId:input.requestId,...profileBinding(browserProfileId)};
     },
     // D1 uses the existing URL column. A typed key cannot collide with a public HTTPS URL.
     encode({args,url}){return 'session:'+args.site+':'+url},
@@ -32,7 +39,7 @@ export function sessionRegistry(entries=[]){
 }
 export function checkSessionResult(result,site){
   if(result?.status==='needs_input'){
-    requireSession(fields(result,'reason,status')&&['permission_required','verification_required','paused','interrupted','review_required'].includes(result.reason));
+    requireSession(fields(result,'reason,status')&&['permission_required','verification_required','profile_unavailable','paused','interrupted','review_required'].includes(result.reason));
     return result;
   }
   requireSession(fields(result,'data,output,status')&&result.status==='ok'&&result.output==='session'&&fields(result.data,'observed,site,state'));
@@ -48,7 +55,7 @@ export function sessionState(response,site,now=Date.now()){
   if(response?.state!=='finished')return 'unknown';
   try{
     const result=checkSessionResult(response.result,site);
-    if(result.status==='needs_input')return ['permission_required','verification_required'].includes(result.reason)?result.reason:'unknown';
+    if(result.status==='needs_input')return ['permission_required','verification_required','profile_unavailable'].includes(result.reason)?result.reason:'unknown';
     const age=now-Date.parse(result.data.observed);
     return age>=-5000&&age<=120000?result.data.state:'unknown';
   }catch{return 'unknown'}

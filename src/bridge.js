@@ -1,5 +1,5 @@
 import {offerExtension} from './bridge-extension.mjs';
-import {sessionRegistry,checkSessionResult} from './bridge-session.mjs';
+import {sessionRegistry,checkSessionResult,profileBinding} from './bridge-session.mjs';
 // Node 22.13+ server adapter. One durable database per app deployment.
 // Only the machine endpoint is public. Call the other methods inside your BFF.
 import { DatabaseSync } from 'node:sqlite';
@@ -74,24 +74,28 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
       query('SELECT 1 FROM devices WHERE id=? AND keyhash=? AND active=1').get(device,hash(key)));
     requireThat(await allowDevice({device,workspaceId,appId,op})===true);
   }
-  function exchange(body, key) {
+  function exchange(body,key,profiles=false) {
     const { device, op, id, lease } = body;
     requireThat(query('SELECT 1 FROM devices WHERE id=? AND keyhash=? AND active=1').get(device,hash(key)));
     const now = Date.now();
     if (op === 'claim') {
-      const job = query("SELECT * FROM jobs WHERE device=? AND state='queued' AND expires>? ORDER BY rowid LIMIT 1").get(device,now);
+      const job = query("SELECT * FROM jobs WHERE device=? AND state='queued' AND expires>? AND (? OR json_extract(payload,'$.browserProfileId') IS NULL) ORDER BY rowid LIMIT 1").get(device,now,profiles?1:0);
       if (!job) return {job:null};
       const ticket = randomUUID();
       query("UPDATE jobs SET state='running',lease=? WHERE id=?").run(ticket,job.id);
-      return {job:{id:job.id, lease:ticket, expires:job.expires, ...JSON.parse(job.payload)}};
+      const stored=JSON.parse(job.payload);
+      return {job:{id:job.id,lease:ticket,expires:job.expires,...(stored.profileJob||stored),...profileBinding(stored.browserProfileId)}};
     }
     const row = query('SELECT * FROM jobs WHERE device=? AND id=? AND lease=?').get(device,id,lease);
     requireThat(row && row.expires > now);
+    const stored=JSON.parse(row.payload);
+    requireThat(stored.browserProfileId===body.browserProfileId);
+    const job=stored.profileJob||stored;
     if (op === 'check') { requireThat(row.state === 'running'); return {active:true}; }
     if (op === 'plan') {
       requireThat(row.state === 'running');
       const {items,turn,mode,history} = body.observation;
-      const {task,output,args,url} = JSON.parse(row.payload);
+      const {task,output,args,url} = job;
       if(mode==='actions'){
         const controls=interactive.get(args?.skill);
         requireThat(output==='skill'&&controls&&approved.get(args.skill)===url&&typeof actionPlanner==='function'&&
@@ -121,18 +125,20 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
     if (row.state === 'finished') requireThat(row.result === data);
     else {
       requireThat(row.state === 'running');
-      const job = JSON.parse(row.payload);
       if(job.output==='session')checkSessionResult(body.result,job.args.site);
       if (job.output === 'skill' && body.result.status === 'ok') {
         requireThat(body.result.output==='skill' && body.result.data?.skill===job.args.skill &&
           approved.get(job.args.skill)===job.url && body.result.data.value!=null && Buffer.byteLength(data)<70000);
       }
-      query("UPDATE jobs SET state='finished',result=?,payload='{}' WHERE id=?").run(data,id);
+      query("UPDATE jobs SET state='finished',result=?,payload=? WHERE id=?").run(data,JSON.stringify(profileBinding(stored.browserProfileId)),id);
     }
     return {accepted:id, digest:hash(data)};
   }
-  function enqueue(device,{requestId,task,url,output,args}){
-      const payload = JSON.stringify({ task, url:secure(url), output, args });
+  function enqueue(device,{requestId,task,url,output,args,browserProfileId}){
+      // Older adapters cannot mistake an enveloped job for a default-profile task.
+      const binding=profileBinding(browserProfileId);
+      const data={task,url:secure(url),output,args};
+      const payload=JSON.stringify(browserProfileId?{...binding,profileJob:data}:data);
       requireThat(Buffer.byteLength(payload) <= 8192);
       return atomic(() => {
         const digest = hash(payload);
@@ -148,7 +154,7 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
       await own(token,device);
       return enqueue(device,sessions.submit(input));
     },
-    async submitTask(token, device, {requestId, task, values={}}) {
+    async submitTask(token, device, {requestId, task, values={},browserProfileId}) {
       await own(token,device);
       requireThat(typeof task==='string'&&task.trim()&&task.length<=1000&&typeof requestId==='string'&&
         /^[A-Za-z0-9_-]{8,128}$/.test(requestId)&&values&&typeof values==='object'&&!Array.isArray(values));
@@ -157,7 +163,8 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
       const input=Object.fromEntries(names.map(k=>[k,values[k]]));
       const choices=catalog.filter(s=>JSON.stringify(s.parameters)===JSON.stringify(names));
       requireThat(choices.length>0);
-      const intent=hash(JSON.stringify([catalogKey,task,names]));
+      profileBinding(browserProfileId);
+      const intent=hash(JSON.stringify(browserProfileId?[catalogKey,task,names,browserProfileId]:[catalogKey,task,names]));
       const digest=hash(JSON.stringify([intent,input]));
       const prior=query('SELECT digest,job FROM selections WHERE device=? AND request=?').get(device,requestId);
       if(prior){requireThat(prior.digest===digest&&prior.job);return prior.job;}
@@ -173,7 +180,7 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
         skill=choices[index].id;
       }
       requireThat(choices.some(s=>s.id===skill));
-      const id=await bridge.submit(token,device,{requestId,task,output:'skill',url:approved.get(skill),args:{skill,values:input}});
+      const id=await bridge.submit(token,device,{requestId,browserProfileId,task,output:'skill',url:approved.get(skill),args:{skill,values:input}});
       query('UPDATE selections SET skill=?,job=? WHERE device=? AND request=?').run(skill,id,device,requestId);
       return id;
     },
@@ -195,7 +202,7 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
       query('INSERT INTO devices VALUES(?,?,?,1)').run(device,owner,hash(secret));
       return { version:1, endpoint, appId, workspaceId, device, secret };
     },
-    async submit(token, device, {requestId, task, url, output, args={}}) {
+    async submit(token, device, {requestId, task, url, output, args={},browserProfileId}) {
       await own(token,device);
       requireThat(typeof requestId === 'string' && /^[A-Za-z0-9_-]{8,128}$/.test(requestId) &&
         typeof task === 'string' && task.trim() && task.length <= 2000 &&
@@ -206,7 +213,7 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
           args.values && typeof args.values==='object' && !Array.isArray(args.values) &&
           Object.entries(args.values).every(([k,v])=>/^[a-z][a-z0-9_]{0,39}$/.test(k)&&typeof v==='string'&&v.length<=500));
       }
-      return enqueue(device,{requestId,task,url,output,args});
+      return enqueue(device,{requestId,task,url,output,args,browserProfileId});
     },
     async status(token, device, id) {
       await own(token,device);
@@ -246,7 +253,7 @@ export function createBridge({ file, resource, endpoint, workspaceId, appId, all
           await devicePermission(body,bearer[1]);
           return Response.json(response,{headers});
         }
-        const data = atomic(()=>exchange(body,bearer[1]));
+        const data = atomic(()=>exchange(body,bearer[1],request.headers.get('x-cw-browser-profiles')==='1'));
         if (data.planning) {
           const adaptive=data.planning.mode==='actions';
           let step;

@@ -68,3 +68,5 @@ hosting when suitable. This kit does not require a particular agent or model API
 For a signed-in application that needs local browser access, see [ConnectWunder Bridge](references/bridge.md). Check consent, server storage, and the end-to-end device test before enabling it.
 
 For existing devices, follow [signed Bridge updates](references/bridge-extensions.md) to add reviewed skills without replacing browser sessions.
+
+For multiple accounts on one site, see [separate browser profiles](references/bridge-profiles.md). Bind the approved profile to the account before dispatch.

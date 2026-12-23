@@ -77,3 +77,5 @@ Bei Netzwerkfehler, offline gegangenem Mac oder Widerruf niemals eine Abmeldung 
 ## Abnahme
 
 Mit Testidentitäten die Freigabe zunächst weglassen, dann lokal bestätigen. Den öffentlichen Bereich und den geschützten Bericht einzeln prüfen. Abgemeldet, nach Anmeldung, nach Neustart und nach Ablauf erneut testen. Falscher Eigentümer, Widerruf, doppelte Anfrage-ID, fehlende oder widersprüchliche Merkmale und unzulässige Antworten müssen sicher enden. Tests der Web-Adapter laufen mit SQLite als D1-Ersatz. Das lokale Chrome-Beispiel verwendet eine künstliche HTTPS-Website. Eine Live-Abnahme pro Zielseite und eine Mac-Version mit dieser Funktion sind vor produktiver Verwendung erforderlich.
+
+For multiple accounts on one site, see [separate browser profiles](bridge-profiles.md). Bind the approved profile to the account before dispatch.

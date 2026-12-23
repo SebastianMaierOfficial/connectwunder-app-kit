@@ -193,3 +193,5 @@ invalid entries, or use a reference as proof of access. The target's OpenAPI doc
 is authoritative for limits and supported fields.
 
 For existing devices, follow [signed Bridge updates](skills/build-connectwunder-app/references/bridge-extensions.md) to add reviewed skills without replacing browser sessions.
+
+For multiple accounts on one site, see [separate browser profiles](skills/build-connectwunder-app/references/bridge-profiles.md). Bind the approved profile to the account before dispatch.
