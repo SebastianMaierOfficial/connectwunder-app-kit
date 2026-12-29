@@ -44,6 +44,15 @@ hosting when suitable. This kit does not require a particular agent or model API
    who owns its next action. Publish or change an audience only within the user's
    authorization. Never silently make a private Sites application public.
 
+## Required application API
+
+Ship a protected, versioned application API for every app, including a read-only
+status operation and the app's primary workflow. Follow [agent API](references/agent-api.md)
+for the shared API and MCP dispatcher. Deny all access until authentication is
+configured. Do not ask an end user to turn on security. Never grant write access
+as part of the login default. Test the deployed entry point with an anonymous,
+wrong, revoked and correctly scoped credential and prove tenant isolation.
+
 ## Small completion check
 
 - The intended user can open the app from ConnectWunder, use the first meaningful

@@ -1,6 +1,6 @@
 {
   "name": "@connectwunder/app-kit",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Framework-independent building blocks and an Agent Skill for private ConnectWunder workspace apps",
   "type": "module",
   "private": true,
@@ -9,6 +9,7 @@
     "node": ">=22"
   },
   "exports": {
+    "./agent-api": "./src/agent-api.js",
     "./auth": {
       "types": "./src/auth.d.ts",
       "import": "./src/auth.js"
