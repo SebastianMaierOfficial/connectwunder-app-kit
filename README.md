@@ -59,6 +59,8 @@ apps.* scopes with broad legacy access.
 - Full workspace navigation with a native `<connectwunder-nav>` renderer and
   overridable CSS variables; authorized modules, Dashboard areas/apps and settings
   remain familiar alongside the app's own content.
+- A [server helper for external media withdrawal](skills/build-connectwunder-app/references/media.md).
+  Apps publishing exported copies must track and verify withdrawal at their destinations.
 - A small validation flow and synthetic tests. There is no general data API SDK.
 
 Registration belongs to a workspace owner/admin. Application visibility and the

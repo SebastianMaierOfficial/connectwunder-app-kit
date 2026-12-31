@@ -44,6 +44,15 @@ hosting when suitable. This kit does not require a particular agent or model API
    who owns its next action. Publish or change an audience only within the user's
    authorization. Never silently make a private Sites application public.
 
+## Media exports and external publication
+
+For media workflows follow [external media and withdrawal](references/media.md).
+Before publishing any copy or edited result, the receiving app must be able to
+map every version to its destination, stop individual uses or all affected
+uses, and verify closure in its own provider account. Test both paths, stale
+links and uncertain provider responses. Do not claim that revoking library
+access alone disables an external copy.
+
 ## Required application API
 
 Ship a protected, versioned application API for every app, including a read-only

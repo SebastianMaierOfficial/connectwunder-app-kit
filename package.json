@@ -1,6 +1,6 @@
 {
   "name": "@connectwunder/app-kit",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Framework-independent building blocks and an Agent Skill for private ConnectWunder workspace apps",
   "type": "module",
   "private": true,
@@ -29,7 +29,8 @@
     "./bridge-skill": "./src/bridge-skill.js",
     "./bridge-session": "./src/bridge-session.mjs",
     "./bridge-d1": "./src/bridge-d1.js",
-    "./bridge-extension": "./src/bridge-extension.mjs"
+    "./bridge-extension": "./src/bridge-extension.mjs",
+    "./media-revocation": "./src/media-revocation.js"
   },
   "files": [
     "src",

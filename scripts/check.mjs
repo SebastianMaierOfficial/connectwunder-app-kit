@@ -25,7 +25,7 @@ for(const file of files){
   }
  }
 }
-for(const file of ['src/auth.js','src/navigation.js']){
+for(const file of ['src/auth.js','src/navigation.js','src/media-revocation.js']){
  const text=await readFile(path.join(root,file),'utf8');
  if(/(?:from\s*|import\s*\()\s*['"](?:node:|fs\b|crypto\b|buffer\b|path\b)/u.test(text)||/\b(?:process|Buffer)\b/u.test(text))throw new Error('Shared module contains a Node-only assumption: '+file);
 }
